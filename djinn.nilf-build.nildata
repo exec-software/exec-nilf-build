@@ -1,0 +1,27 @@
+nildata 1
+object
+  schema is "djinn.project.v1"
+  name is "nilf-build"
+  version is "v1-rc.1"
+  build is an object
+    driver is "cmake-unit"
+    target is "nilbuild"
+    packageFiles is an array
+      item is "CMakeLists.txt"
+      item is "SECURITY.md"
+      item is "contributors.md"
+      item is "darwin_toolchain_inputs.hpp"
+      item is "digest_phase.hpp"
+      item is "docs"
+      item is "json.hpp"
+      item is "main.cpp"
+      item is "notebook"
+      item is "packages.hpp"
+      item is "process.hpp"
+      item is "project_format.hpp"
+      item is "readme.md"
+      item is "toolchain_inputs.hpp"
+      item is "windows_toolchain_inputs.hpp"
+    end array
+  end object
+end object
