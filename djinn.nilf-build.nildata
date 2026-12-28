@@ -13,15 +13,19 @@ object
       item is "darwin_toolchain_inputs.hpp"
       item is "digest_phase.hpp"
       item is "docs"
+      item is "guarded_native.hpp"
       item is "json.hpp"
       item is "main.cpp"
       item is "notebook"
       item is "packages.hpp"
       item is "process.hpp"
       item is "project_format.hpp"
+      item is "project_starter.hpp"
       item is "readme.md"
+      item is "tests"
       item is "toolchain_inputs.hpp"
       item is "windows_toolchain_inputs.hpp"
+      item is "workspace.hpp"
     end array
   end object
 end object

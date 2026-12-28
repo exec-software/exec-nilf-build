@@ -8,7 +8,7 @@ the program and interpreter travel together. Native compilation is an explicit
 alternative, and loose NIL is available for development tools when requested.
 Project references express the ordering between projects. Existing development
 evidence for project execution on Linux, Windows, Intel macOS and Apple Silicon
-macOS is recorded in the [platform support matrix](https://github.com/exec-software/exec-nil-framework/blob/master/docs/platform-support.md), with
+macOS is recorded in the [platform support matrix](https://github.com/exec-software/exec-nilf/blob/master/docs/platform-support.md), with
 exact source/SDK revisions and remaining editor and deployment checks. The native
 target requires an LLVM-enabled compiler and a host C++ linker.
 
@@ -45,8 +45,7 @@ object
 end object
 ```
 
-The entrypoint can be `.ny`, `.matrix` or `.mat`. Imported files can use either
-frontend. The [mixed-language example](https://github.com/exec-software/exec-nil-framework/blob/master/examples/projects/hello-mixed/nil.project.nildata)
+The entrypoint can be `.ny`, `.matrix`, `.mat` or `.hvb`. The [mixed-language example](https://github.com/exec-software/exec-nilf/blob/master/examples/projects/hello-mixed/nil.project.nildata)
 uses a Matrix entrypoint and a Ny module.
 
 With the SDK on `PATH`, run from the project directory:
@@ -62,6 +61,35 @@ nilbuild run --no-bundle
 nilbuild build --target all --jobs 4
 nilbuild test --target all
 ```
+
+### Guarded Linux workspaces
+
+Add `--workspace-root DIR` to restrict manifest paths and project discovery
+to a selected physical directory. Supply `--workspace-root-identity VALUE`
+from `nil.std.io::inspect_rooted_directory` to verify that selection again.
+Guarded `init` needs the identity, `--format json`, `--name` and
+`--language ny`, `matrix` or `mixed`. It creates a new directory with
+the chosen entry point, manifest and a small test project.
+
+Guarded VM builds always produce `<name>.nil`. Guarded native builds
+require the identity and produce a fresh, owner-only Linux executable
+named `<name>`. Read `vmOutput` and `nativeOutput` from `describe` with
+the same workspace options. Use distinct output directories if you need
+both an ordinary VM bundle and a guarded native artifact of the same name.
+Guarded projects support in-workspace references. They refuse packages
+that would require resolution through Git and the external cache.
+
+For a single source file, replace `--project` with `--source FILE` and
+supply the root and identity. Check, build, run or prepare it for debugging
+on the VM. Use `--artifact-directory DIR` for a standalone build or run.
+Pass `--no-ai` on a VM run to disable the interpreter's AI control server.
+
+Use `debug-build --debug-directory DIR` with a new owner-only directory,
+the root and its identity. The command prints a `nil.project.debug.v1`
+JSON description with the artifact, working directory and bounds policy.
+The workspace checks cover the builder's paths and publication. A program
+can still access the host resources allowed to the process that runs it.
+See [NIL-0225](../design/NIL-0225-guarded-project-builds.md).
 
 ### Application outputs
 
@@ -110,7 +138,7 @@ parent directory.
 ## Language features
 
 `nilbuild check`, `build`, `run` and `test` accept the compiler’s
-[language feature switches](https://github.com/exec-software/exec-nil-framework/blob/master/docs/tools/index.md#language-feature-switches). All six are
+[language feature switches](https://github.com/exec-software/exec-nilf/blob/master/docs/tools/index.md#language-feature-switches). All six are
 enabled by default. The last setting for each feature wins.
 
 ```sh
@@ -362,6 +390,6 @@ Live source checks use the active document as their analysis root. A manifest
 shares configuration with those checks, but does not turn them into a complete
 index of all callers in the project. Project-scoped references and multi-file
 rename remain proposed in
-[NIL-0013](https://github.com/exec-software/exec-nil-framework/blob/master/docs/design/NIL-0013-project-semantic-editing.md). Further completion
+[NIL-0013](https://github.com/exec-software/exec-nilf/blob/master/docs/design/NIL-0013-project-semantic-editing.md). Further completion
 and navigation coverage is tracked in the
-[developer-tooling plan](https://github.com/exec-software/exec-nil-framework/blob/master/docs/developer-tooling.md).
+[developer-tooling plan](https://github.com/exec-software/exec-nilf/blob/master/docs/developer-tooling.md).
