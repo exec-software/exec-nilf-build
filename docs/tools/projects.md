@@ -91,7 +91,7 @@ The workspace checks cover the builder's paths and publication. A program
 can still access the host resources allowed to the process that runs it.
 See [NIL-0199](../design/NIL-0199-guarded-project-builds.md).
 
-### Ordinary application outputs
+### Application outputs
 
 | Selection | Output under `outputDirectory` | Execution |
 | --- | --- | --- |
