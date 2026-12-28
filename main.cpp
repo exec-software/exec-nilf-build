@@ -1,5 +1,6 @@
 #include "../common/standard_streams.hpp"
 #include "../common/compiler_feature_options.hpp"
+#include "../nilcompiler/src/source_target.hpp"
 #include "project_format.hpp"
 #include "../common/content_digest.hpp"
 #include "../common/private_directory.hpp"
@@ -97,7 +98,7 @@ std::string lower(std::string value) {
 }
 bool source_extension(const fs::path &path) {
   const auto ext = lower(path.extension().string());
-  return ext == ".ny" || ext == ".matrix" || ext == ".mat";
+  return ext == ".ny" || ext == ".matrix" || ext == ".mat" || ext == ".hvb";
 }
 fs::path absolute(const fs::path &path, const fs::path &base) {
   auto resolved = (path.is_absolute() ? path : base / path).lexically_normal();
@@ -210,7 +211,7 @@ project load_project(const fs::path &file, const options &opts, const fs::path &
       }) || source_extension(result.name))
     throw std::runtime_error("project name must start with an ASCII letter or digit and contain only letters, digits, '.', '_' or '-' (maximum 128 bytes, no source extension)");
   result.entry = absolute(string_value(data.at("entry"), "entry"), result.directory);
-  if (!source_extension(result.entry)) throw std::runtime_error("entry must be a Ny (.ny) or Matrix (.matrix, .mat) source file");
+  if (!source_extension(result.entry)) throw std::runtime_error("entry must be a Ny (.ny), Matrix (.matrix, .mat) or Hivemind (.hvb) source file");
   result.include_paths.push_back(result.directory);
   if (data.object.count("includePaths")) {
     for (const auto &path : string_list(data.at("includePaths"), "includePaths")) {
@@ -325,7 +326,7 @@ void usage() {
       "  --format nildata|json|yaml  init/convert/describe/check serialization\n"
       "  --output FILE        Destination for convert (default: nil.project.nildata)\n"
       "  --name NAME          init project name (default: hello)\n"
-      "  --entry FILE         init entrypoint (default: src/main.matrix)\n"
+      "  --entry FILE         init .ny, .matrix, .mat or .hvb entrypoint (default: src/main.matrix)\n"
       "  --help               Show help\n"
       "  --version            Show product version\n\n"
       "Language features for check, build, run and test:\n"
@@ -457,6 +458,9 @@ std::string diagnostic_location(const json &diagnostic, const fs::path &fallback
   const std::string file = path.type == json::kind::string ? path.text : fallback.string();
   const auto &offset = diagnostic.at("start");
   if (offset.type != json::kind::number) return file;
+  // An HVB payload can contain arbitrary bytes, including line feeds.
+  if (lower(fs::path(file).extension().string()) == ".hvb")
+    return file + ":byte " + offset.text;
   try {
     const auto contents = read_file(file, 16 * 1024 * 1024);
     const auto start = std::min<std::size_t>(std::stoull(offset.text), contents.size());
@@ -822,14 +826,12 @@ std::string build_key(const project &value, const build_task &task, const std::v
   features.object["patternLoops"] = json::flag(policy.pattern_loops);
   features.object["effects"] = json::flag(policy.effects);
   features.object["proofs"] = json::flag(policy.proofs);
+  features.object["source"] = json::list();
+  for (const auto &name : policy.cfg_features)
+    features.object["source"].array.push_back(json::str(name));
   description.object["features"] = std::move(features);
-#if defined(__APPLE__)
-#if defined(__aarch64__) || defined(__arm64__)
-  description.object["hostArchitecture"] = json::str("arm64");
-#else
-  description.object["hostArchitecture"] = json::str("x86_64");
-#endif
-#endif
+  description.object["hostPlatform"] = json::str(std::string(ny::compiler_target.platform));
+  description.object["hostArchitecture"] = json::str(std::string(ny::compiler_target.arch));
   description.object["inputs"] = json::map();
   for (const auto &[path, digest] : *task.inputs) description.object["inputs"].object[path] = json::str(digest);
   auto environment = json::map();
