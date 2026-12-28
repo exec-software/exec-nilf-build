@@ -89,7 +89,7 @@ the root and its identity. The command prints a `nil.project.debug.v1`
 JSON description with the artifact, working directory and bounds policy.
 The workspace checks cover the builder's paths and publication. A program
 can still access the host resources allowed to the process that runs it.
-See [NIL-0199](../design/NIL-0199-guarded-project-builds.md).
+See [NIL-0225](../design/NIL-0225-guarded-project-builds.md).
 
 ### Application outputs
 
