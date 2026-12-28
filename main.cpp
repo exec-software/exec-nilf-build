@@ -41,6 +41,7 @@ struct options {
   std::string target = "vm";
   std::optional<std::string> format, output, name, entry, filter, timeout;
   std::vector<std::string> test_ids;
+  std::vector<std::string> source_prefix_maps;
   std::size_t jobs = std::min(4u, std::max(1u, std::thread::hardware_concurrency()));
   bool rebuild = false;
   bool no_bundle = false;
@@ -311,6 +312,8 @@ void usage() {
       "  --project FILE       Manifest (nearest nil.project.nildata, .json, .yaml or .yml)\n"
       "  --target vm|native|all  Backend (default: vm bundled executable; all builds both)\n"
       "  --no-bundle          Emit loose NIL for VM build/run instead of an executable\n"
+      "  --source-prefix-map=FROM=TO  Map an absolute source root to a portable label\n"
+      "                       in compiled artifacts (build/run only, repeatable)\n"
       "  --jobs N, -j N       Concurrent compiler processes/test cases, 1..64 (default: up to 4)\n"
       "  --rebuild            Ignore cached artifacts for this build/run\n"
       "  --update             Resolve every package again, ignoring nil.lock.nildata (fetch only)\n"
@@ -351,6 +354,11 @@ options parse_options(int argc, char **argv) {
       if (result.command != "run") throw std::runtime_error("program arguments require run");
       while (++i < argc) result.program_arguments.push_back(argv[i]);
       break;
+    }
+    if (option.rfind("--source-prefix-map=", 0) == 0) {
+      // The compiler validates roots and labels using the host's path rules.
+      result.source_prefix_maps.push_back(option);
+      continue;
     }
     if (result.features.parse(option)) {
       if (result.command != "check" && result.command != "build" &&
@@ -394,6 +402,8 @@ options parse_options(int argc, char **argv) {
     }
   }
   const bool building = result.command == "build" || result.command == "run";
+  if (!result.source_prefix_maps.empty() && !building)
+    throw std::runtime_error("--source-prefix-map requires build or run");
   if (result.no_bundle && (!building || result.target == "native"))
     throw std::runtime_error("--no-bundle requires build or run with a VM target");
   if (result.format && result.command == "fetch") throw std::runtime_error("--format does not apply to fetch");
@@ -812,7 +822,7 @@ struct build_task {
   }
 };
 std::string build_key(const project &value, const build_task &task, const std::vector<std::string> &references,
-                      const json &report) {
+                      const json &report, const std::vector<std::string> &source_prefix_maps) {
   auto description = describe(value);
   description.object["schema"] = json::str("nil.build.inputs.v1");
   description.object["target"] = json::str(task.native ? "native" : "vm");
@@ -830,6 +840,22 @@ std::string build_key(const project &value, const build_task &task, const std::v
   for (const auto &name : policy.cfg_features)
     features.object["source"].array.push_back(json::str(name));
   description.object["features"] = std::move(features);
+  // Preserve the order and spelling of the arguments passed to code generation.
+  if (!source_prefix_maps.empty()) {
+    auto maps = json::list();
+    for (const auto &option : source_prefix_maps) {
+      // A stable SDK symlink can point at a new generation even when
+      // the command line and the project's source files are unchanged.
+      const auto value = option.substr(sizeof("--source-prefix-map=") - 1);
+      std::error_code error;
+      const auto root = fs::canonical(value.substr(0, value.find('=')), error);
+      auto item = json::map();
+      item.object["option"] = json::str(option);
+      item.object["root"] = error ? json{} : json::str(root.string());
+      maps.array.push_back(std::move(item));
+    }
+    description.object["sourcePrefixMaps"] = std::move(maps);
+  }
   description.object["hostPlatform"] = json::str(std::string(ny::compiler_target.platform));
   description.object["hostArchitecture"] = json::str(std::string(ny::compiler_target.arch));
   description.object["inputs"] = json::map();
@@ -985,7 +1011,8 @@ int build(const project &root, const options &opts, const fs::path &compiler, co
                 throw std::runtime_error("output would overwrite a consumed build input; declare projectReferences to order generated imports: " + input);
             }
           }
-          if (task.cacheable) task.key = build_key(value, task, references, reports[i]);
+          if (task.cacheable)
+            task.key = build_key(value, task, references, reports[i], opts.source_prefix_maps);
         }
         protect_inputs(value);
         if (!opts.rebuild && reusable(task)) {
@@ -1001,6 +1028,7 @@ int build(const project &root, const options &opts, const fs::path &compiler, co
           if (value.strict_bounds()) arguments.push_back("--bundle-strict-bounds");
         }
         add_project_arguments(arguments, value);
+        arguments.insert(arguments.end(), opts.source_prefix_maps.begin(), opts.source_prefix_maps.end());
         arguments.insert(arguments.end(), {"--output", task.staged_output().string(), value.entry.string()});
         commands.push_back({std::move(arguments), value.directory});
         tasks.push_back(std::move(task));
