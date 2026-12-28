@@ -9,13 +9,14 @@ The project reader uses the framework’s NILData implementation. Platform-speci
 - [Engineering notes](notebook/README.md)
 - [NIL-0022: Incremental project builds and NILData configuration](docs/design/NIL-0022-incremental-project-builds.md)
 - [NIL-0032: Source packages](docs/design/NIL-0032-source-packages.md)
+- [NIL-0199 · Guarded project and standalone builds](docs/design/NIL-0199-guarded-project-builds.md)
 - [nypm: Ny package-manager proposal](docs/design/nypm.md)
 - [Packages](docs/tools/packages.md)
 - [Projects and the default analyzer](docs/tools/projects.md)
 
 ## Source package
 
-[NIL Framework](https://github.com/exec-software/exec-nil-framework) mounts this
+[NIL Framework](https://github.com/exec-software/exec-nilf) mounts this
 unit at `nilbuild`. The [Execute project](djinn.nilf-build.nildata) and
 [version](version) identify the source archive independently of SDK releases.
 
