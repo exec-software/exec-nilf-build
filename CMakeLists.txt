@@ -20,6 +20,20 @@ if(WIN32)
 endif()
 install(TARGETS nilbuild RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
+# The framework registers niltest after nilbuild. Its target is available
+# when CMake evaluates the test command's generator expressions.
+if(BUILD_TESTING AND CMAKE_PROJECT_NAME STREQUAL "NILFramework")
+    find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME nilbuild.project-replay
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/project_replay.py"
+            --builder $<TARGET_FILE:nilbuild>
+            --tester $<TARGET_FILE:niltest>
+            --compiler $<TARGET_FILE:nilcompiler>
+            --interpreter $<TARGET_FILE:nilinterpreter>
+            --llvm "$<IF:$<BOOL:${NIL_ENABLE_LLVM}>,ON,OFF>")
+    set_tests_properties(nilbuild.project-replay PROPERTIES LABELS "tools;project;testing;routes" TIMEOUT 300)
+endif()
+
 if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET nilcompiler AND TARGET nilinterpreter)
     find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
     add_test(NAME nilbuild.workspace-layout

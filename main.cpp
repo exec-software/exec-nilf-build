@@ -51,6 +51,8 @@ struct options {
   std::string target = "vm";
   std::optional<std::string> format, output, name, entry, filter, timeout, language, debug_directory;
   std::vector<std::string> test_ids;
+  std::vector<std::string> generated_test_options;
+  std::optional<std::string> replay;
   std::size_t jobs = std::min(4u, std::max(1u, std::thread::hardware_concurrency()));
   bool rebuild = false;
   bool no_bundle = false;
@@ -384,6 +386,11 @@ void usage() {
       "  --tester PATH        Override niltest executable (test only)\n"
       "  --filter TEXT        Test id/name/suite substring (test only)\n"
       "  --test-id ID         Exact test id, repeatable (test only)\n"
+      "  --seed N             Seed for generated inputs (test only)\n"
+      "  --trials N           Inputs per generated test (test only)\n"
+      "  --no-shrink          Keep the original counterexample (test only)\n"
+      "  --clock-ms N         Fix test wall time in Unix milliseconds (test only)\n"
+      "  --replay TOKEN       Repeat a recorded input, target and clock (test only)\n"
       "  --timeout SECONDS    Per-test deadline (test only, default 30)\n"
       "  --format human|json|nildata  Test report serialization\n"
       "  --format nildata|json|yaml  init/convert/describe/check serialization\n"
@@ -429,6 +436,17 @@ options parse_options(int argc, char **argv) {
     if (option == "--update") { result.update = true; continue; }
     if (option == "--locked") { result.locked = true; continue; }
     if (option == "--no-ai") { result.no_ai = true; continue; }
+    if (option == "--no-shrink" || option == "--seed" || option == "--trials" ||
+        option == "--clock-ms" || option == "--replay") {
+      if (result.command != "test") throw std::runtime_error(option + " requires test");
+      if (option == "--no-shrink") result.generated_test_options.push_back(option);
+      else {
+        if (++i >= argc || !*argv[i]) throw std::runtime_error("missing value for " + option);
+        if (option == "--replay") result.replay = argv[i];
+        else result.generated_test_options.insert(result.generated_test_options.end(), {option, argv[i]});
+      }
+      continue;
+    }
     const std::set<std::string> flags{"--project", "--source", "--artifact-directory", "--workspace-root", "--workspace-root-identity", "--sdk", "--compiler", "--interpreter", "--target", "--format", "--jobs", "--output", "--name", "--entry", "--language", "--debug-directory", "--tester", "--filter", "--test-id", "--timeout"};
     if (!flags.count(option)) throw std::runtime_error("unknown option: " + option);
     if (++i >= argc || std::string(argv[i]).empty()) throw std::runtime_error("missing value for " + option);
@@ -482,6 +500,9 @@ options parse_options(int argc, char **argv) {
     throw std::runtime_error("--no-ai requires run --target vm");
   if ((result.tester || result.filter || result.timeout || !result.test_ids.empty()) && result.command != "test")
     throw std::runtime_error("--tester, --filter, --test-id and --timeout require test");
+  if (result.replay && (seen.count("--target") || result.filter || !result.test_ids.empty() ||
+                        !result.generated_test_options.empty()))
+    throw std::runtime_error("--replay supplies the test, inputs, target and clock");
   if ((result.name || result.entry) && result.command != "init") throw std::runtime_error("--name and --entry require init");
   if (result.update && result.command != "fetch") throw std::runtime_error("--update requires fetch");
   if (result.update && result.locked) throw std::runtime_error("--update and --locked cannot be combined");
@@ -1521,8 +1542,15 @@ int main(int argc, char **argv) {
     if (opts.command == "test") {
       const auto tester = tool_path("niltest", opts.tester, self, caller);
       std::vector<std::string> command{tester.string(), "run", "--compiler", compiler.string(),
-          "--target", opts.target, "--jobs", std::to_string(opts.jobs)};
-      if (opts.target != "native") {
+          "--jobs", std::to_string(opts.jobs)};
+      // Only niltest decodes replay tokens. Let it choose the route and
+      // discover an interpreter if that route needs one.
+      if (opts.replay) command.insert(command.end(), {"--replay", *opts.replay});
+      else {
+        command.insert(command.end(), {"--target", opts.target});
+        command.insert(command.end(), opts.generated_test_options.begin(), opts.generated_test_options.end());
+      }
+      if (opts.replay ? opts.interpreter.has_value() : opts.target != "native") {
         command.push_back("--interpreter");
         command.push_back(tool_path("nilinterpreter", opts.interpreter, self, caller).string());
       }
