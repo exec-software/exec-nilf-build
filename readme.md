@@ -6,6 +6,7 @@ The project reader uses the framework’s NILData implementation. Platform-speci
 
 ## Component references
 
+- [NIL-0308. Include refinement policy in project build identity](docs/design/NIL-0308-refinement-cache.md)
 - [NIL-0305. Select test providers from a project](docs/design/NIL-0305-project-providers.md)
 - [Engineering notes](notebook/README.md)
 - [NIL-0022: Incremental project builds and NILData configuration](docs/design/NIL-0022-incremental-project-builds.md)

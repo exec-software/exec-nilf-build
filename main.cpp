@@ -972,6 +972,7 @@ std::string build_key(const project &value, const build_task &task, const std::v
   features.object["branchOwnership"] = json::flag(policy.branch_ownership);
   features.object["patternLoops"] = json::flag(policy.pattern_loops);
   features.object["effects"] = json::flag(policy.effects);
+  features.object["refinements"] = json::flag(policy.refinements);
   features.object["proofs"] = json::flag(policy.proofs);
   features.object["source"] = json::list();
   for (const auto &name : policy.cfg_features)
