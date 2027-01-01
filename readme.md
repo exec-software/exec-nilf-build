@@ -4,8 +4,15 @@ Build and run projects described by NIL project manifests.
 
 The project reader uses the framework’s NILData implementation. Platform-specific toolchain discovery is tested alongside the SDK.
 
+Use `nilbuild check --cfg-target=macos/arm64` to check a target-specific
+branch, including project references. [Targeted builds](docs/tools/projects.md#check-and-build-for-another-target)
+can emit loose NIL or a relocatable object in a separate output directory.
+Windows MSVC and MinGW each have their own `.obj` output. Anomalous x86-64
+object builds can request `--general-regs-only`.
+
 ## Component references
 
+- [NIL-0313. Isolate targeted project builds](docs/design/NIL-0313-target-builds.md)
 - [NIL-0308. Include refinement policy in project build identity](docs/design/NIL-0308-refinement-cache.md)
 - [NIL-0305. Select test providers from a project](docs/design/NIL-0305-project-providers.md)
 - [Engineering notes](notebook/README.md)
