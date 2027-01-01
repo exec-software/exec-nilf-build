@@ -34,6 +34,22 @@ def main():
         (root / "main.ny").write_text('''@intrinsic("time.now")
 fn clock() -> i64
 end fn
+@service("shop.price")
+fn price(value: i64) -> i64
+    return value
+end fn
+@test_provider("shop.price")
+fn fake_price(value: i64) -> i64
+    return value + 10
+end fn
+@service("shop.fee")
+fn fee(value: i64) -> i64
+    return value
+end fn
+@test_provider("shop.fee")
+fn fake_fee(value: i64) -> i64
+    return value + 1
+end fn
 @test
 @generate(20)
 fn passes(x: i64) -> void
@@ -42,7 +58,7 @@ end fn
 @test
 @generate(20)
 fn fails(x: i64) -> void
-    println(clock())
+    println(price(fee(clock())))
     assert.less_than(x, 0)
 end fn
 ''', encoding="utf-8")
@@ -70,11 +86,32 @@ end fn
             assert case["id"] == cases["fails"]["id"] and case["route"] == route, repeated
             assert case["property"]["inputs"] == failure["inputs"], repeated
             assert case["stdout"] == "42\n" and repeated["clockMs"] == "42", repeated
+            assert failure["replay"].startswith("np1.") and "providers" not in repeated, repeated
+            assert "serviceReport" not in case, repeated
+
+            selected = json.loads(run(*runner, "--target", route, *controls, "--services",
+                                      "--provider", "shop.price", "--provider", "shop.fee",
+                                      "--filter", "fails", status=1).stdout)
+            trial, = selected["tests"]
+            assert selected["providers"] == ["shop.fee", "shop.price"], selected
+            assert trial["stdout"] == "53\n", selected
+            reached = {row["name"] for row in trial["serviceReport"]["services"]}
+            assert {"time.now", "shop.price", "shop.fee"} <= reached, selected
+            token = trial["property"]["replay"]
+            assert token.startswith("np2.") and token.endswith(":shop.fee,shop.price"), selected
+            played = json.loads(run(*runner, "--services", "--replay", token, status=1).stdout)
+            replayed, = played["tests"]
+            assert replayed["stdout"] == "53\n" and replayed["route"] == route, played
+            assert played["providers"] == selected["providers"] and played["clockMs"] == "42", played
+            assert replayed["property"]["replay"] == token, played
+            assert replayed["serviceReport"] == trial["serviceReport"], played
 
         for extra in (["--target", "vm"], ["--filter", "fails"], ["--test-id", case["id"]],
-                      ["--seed", "0"], ["--trials", "1"], ["--clock-ms", "0"], ["--no-shrink"]):
+                      ["--seed", "0"], ["--trials", "1"], ["--clock-ms", "0"], ["--no-shrink"],
+                      ["--provider", "shop.fee"]):
             assert "--replay" in run("test", *extra, *replay, status=2).stderr
-        for flag in (["--seed", "1"], ["--trials", "2"], ["--clock-ms", "3"], ["--no-shrink"], replay):
+        for flag in (["--seed", "1"], ["--trials", "2"], ["--clock-ms", "3"], ["--no-shrink"], replay,
+                     ["--provider", "shop.fee"], ["--services"]):
             assert "requires test" in run("build", *flag, status=2).stderr
         # Invalid values must reach niltest and retain its structured diagnostic.
         invalid = run(*common, "--target", "native", "--trials", "0", status=2)
